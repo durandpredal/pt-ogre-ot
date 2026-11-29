@@ -1,7 +1,7 @@
 import numpy as np
 
 
-def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:float):
+def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:float, verbose = True):
     """
     Sinkhorn's algorithm with marginal violation
     a,b: mass distribution
@@ -27,7 +27,9 @@ def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:fl
     hist_marg = [[marg_a],[marg_b],[marg_v]]
     
     # Iteration
+    k = 0
     while marg_v > prec:
+        k+=1
         # Update
         u = a/(K@v)
         v = b/(K.T@u)
@@ -39,26 +41,27 @@ def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:fl
         hist_marg[0].append(marg_a)
         hist_marg[1].append(marg_b)
         hist_marg[2].append(marg_v)
+        if verbose:
+            print(f"\rIteration {k}, marginal violation = {marg_v:.2e}", end="", flush=True)
+    if verbose:
+        print()
     return P, hist_marg
 
 
 
 def soft_min_col(A, eps):
+    #exp_m_inv_eps = np.exp(-1/eps)
     return -eps*np.log(np.sum(np.exp(-A/eps), axis=0))
 
 def soft_min_row(A, eps):
+    #exp_m_inv_eps = np.exp(-1/eps)
     return -eps*np.log(np.sum(np.exp(-A/eps), axis=1))
 
 def matrix_S(f,g,C):
-    n,m = C.shape
-    S = np.zeros((n,m))
-    for i in range(n):
-        for j in range(m):
-            S[i,j] = C[i,j] - f[i] - g[j]
-    return S
+    return C - (f.reshape(-1,1)+g)
 
 
-def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float):
+def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, verbose = True):
     """
     Sinkhorn's algorithm with log domain version
     a,b: mass distribution
@@ -74,10 +77,10 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float):
     # Gibbs kernel
     K = np.exp(-C/eps)
     # Iterates
-    f = eps*log_a+soft_min_col(C-np.ones_like(C),eps)
-    g = eps*log_b+soft_min_row(C-f*i_m.T,eps)
+    f = eps*log_a+soft_min_col(C,eps)
+    g = eps*log_b+soft_min_row(C-f,eps)
     # Plan
-    P = np.exp(f/eps)*K*np.exp(g/eps)
+    P = np.exp(f/eps).reshape(-1,1)*K*np.exp(g/eps)
     # Marginal violation
     marg_a = np.linalg.norm(P@i_n-a, 1)
     marg_b = np.linalg.norm(P.T@i_m-b,1)
@@ -86,13 +89,15 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float):
     hist_marg = [[marg_a],[marg_b],[marg_v]]
     
     # Iteration
+    k = 0
     while marg_v > prec:
+        k +=1
         # Update
         S = matrix_S(f,g,C)
         f += soft_min_row(S,eps) + eps*log_a
         S = matrix_S(f,g,C)
         g += soft_min_col(S,eps) + eps*log_b
-        P = np.exp(f/eps)*K*np.exp(g/eps)
+        P = np.exp(f/eps).reshape(-1,1)*K*np.exp(g/eps)
         # Marginal violation
         marg_a = np.linalg.norm(P@i_n-a, 1)
         marg_b = np.linalg.norm(P.T@i_m-b,1)
@@ -100,7 +105,10 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float):
         hist_marg[0].append(marg_a)
         hist_marg[1].append(marg_b)
         hist_marg[2].append(marg_v)
-    
-    return P, marg_v
+        if verbose:
+            print(f"\rIteration {k}, marginal violation = {marg_v:.2e}", end="", flush=True)
+    if verbose:
+        print()
+    return P, hist_marg
 
 
