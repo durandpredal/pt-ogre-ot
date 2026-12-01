@@ -1,7 +1,7 @@
 import numpy as np
 
 
-def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:float, verbose = True):
+def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:float, iterMax= 5000, verbose = True):
     """
     Sinkhorn's algorithm with marginal violation
     a,b: mass distribution
@@ -28,7 +28,7 @@ def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:fl
     
     # Iteration
     k = 0
-    while marg_v > prec:
+    while marg_v > prec and k < iterMax:
         k+=1
         # Update
         u = a/(K@v)
@@ -61,7 +61,7 @@ def matrix_S(f,g,C):
     return C - (f.reshape(-1,1)+g)
 
 
-def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, verbose = True):
+def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, iterMax = 5000, verbose = True):
     """
     Sinkhorn's algorithm with log domain version
     a,b: mass distribution
@@ -90,7 +90,7 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, ve
     
     # Iteration
     k = 0
-    while marg_v > prec:
+    while marg_v > prec and k < iterMax:
         k +=1
         # Update
         S = matrix_S(f,g,C)
