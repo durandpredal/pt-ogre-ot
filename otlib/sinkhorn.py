@@ -20,8 +20,8 @@ def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:fl
     # Plan
     P = np.diag(u)@K@np.diag(v)
     # Marginal violation
-    marg_a = np.linalg.norm(P@i_n-a, 1)
-    marg_b = np.linalg.norm(P.T@i_m-b,1)
+    marg_a = np.linalg.norm(P@i_m-a, 1)
+    marg_b = np.linalg.norm(P.T@i_n-b,1)
     marg_v = max(marg_a,marg_b)
     # Historical
     hist_marg = [[marg_a],[marg_b],[marg_v]]
@@ -35,8 +35,8 @@ def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:fl
         v = b/(K.T@u)
         P = np.diag(u)@K@np.diag(v)
         # Marginal violation
-        marg_a = np.linalg.norm(P@i_n-a, 1)
-        marg_b = np.linalg.norm(P.T@i_m-b,1)
+        marg_a = np.linalg.norm(P@i_m-a, 1)
+        marg_b = np.linalg.norm(P.T@i_n-b,1)
         marg_v = max(marg_a,marg_b)
         hist_marg[0].append(marg_a)
         hist_marg[1].append(marg_b)
@@ -77,13 +77,13 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, it
     # Gibbs kernel
     K = np.exp(-C/eps)
     # Iterates
-    f = eps*log_a+soft_min_col(C,eps)
-    g = eps*log_b+soft_min_row(C-f,eps)
+    f = eps*log_a+soft_min_row(C,eps)
+    g = eps*log_b+soft_min_col(C-f.reshape(-1,1)*i_m,eps)
     # Plan
     P = np.exp(f/eps).reshape(-1,1)*K*np.exp(g/eps)
     # Marginal violation
-    marg_a = np.linalg.norm(P@i_n-a, 1)
-    marg_b = np.linalg.norm(P.T@i_m-b,1)
+    marg_a = np.linalg.norm(P@i_m-a, 1)
+    marg_b = np.linalg.norm(P.T@i_n-b,1)
     marg_v = max(marg_a,marg_b)
     # Historical
     hist_marg = [[marg_a],[marg_b],[marg_v]]
@@ -99,8 +99,8 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, it
         g += soft_min_col(S,eps) + eps*log_b
         P = np.exp(f/eps).reshape(-1,1)*K*np.exp(g/eps)
         # Marginal violation
-        marg_a = np.linalg.norm(P@i_n-a, 1)
-        marg_b = np.linalg.norm(P.T@i_m-b,1)
+        marg_a = np.linalg.norm(P@i_m-a, 1)
+        marg_b = np.linalg.norm(P.T@i_n-b,1)
         marg_v = max(marg_a,marg_b)
         hist_marg[0].append(marg_a)
         hist_marg[1].append(marg_b)
