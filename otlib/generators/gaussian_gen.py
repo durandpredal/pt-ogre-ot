@@ -12,8 +12,14 @@ def hist_gaussian(m, sigma, N=1000, b=100):
     s = np.random.normal(m, sigma, N)
     hist, edge_bin = np.histogram(s, bins=b)
     hist_p = hist / N
-    vals = np.array([(edge_bin[i]+edge_bin[i+1])/2 for i in range(b)])
-    return hist_p, vals
+
+    hist_f = []
+    vals = []
+    for idx, prob in enumerate(hist_p):
+        if prob > 1e-12:
+            hist_f.append(hist_p[idx])
+            vals.append((edge_bin[idx]+edge_bin[idx+1])/2) 
+    return hist_f, vals
 
 
 def gaussian_gen(m_a,sigma_a,m_b,sigma_b, N=1000, n=100):
@@ -21,8 +27,10 @@ def gaussian_gen(m_a,sigma_a,m_b,sigma_b, N=1000, n=100):
     a,x = hist_gaussian(m_a,sigma_a,N,n)
     b,y = hist_gaussian(m_b,sigma_b,N,n)
     # Computation of the cost matrix
-    C = np.zeros((n,n))
-    for i in range(n):
-        for j in range(n):
+    n_a = len(a)
+    n_b = len(b)
+    C = np.zeros((n_a,n_b))
+    for i in range(n_a):
+        for j in range(n_b):
             C[i][j] = np.abs(x[i]-y[j])**2
     return a,x,b,y,C

@@ -1,5 +1,6 @@
 import numpy as np
-
+from otlib.discrete import otdiscrete_primal
+import matplotlib.pyplot as plt
 
 def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:float, iterMax= 5000, verbose = True):
     """
@@ -45,7 +46,8 @@ def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:fl
             print(f"\rIteration {k}, marginal violation = {marg_v:.2e}", end="", flush=True)
     if verbose:
         print()
-    return P, hist_marg
+    obj = np.sum(P*C)
+    return P, obj, hist_marg
 
 
 
@@ -109,6 +111,35 @@ def sinkhorn_log_dom(a:np.array,b:np.array,C:np.array, eps:float, prec:float, it
             print(f"\rIteration {k}, marginal violation = {marg_v:.2e}", end="", flush=True)
     if verbose:
         print()
-    return P, hist_marg
+    obj = np.sum(P*C)
+    return P, obj, hist_marg
 
 
+
+def sinkhorn_cv(a,b,C,list_eps, method ="log_domain", prec=10**-6, iterMax= 5000):
+    if method == "log_domain":
+        solve = sinkhorn_log_dom
+    if method == "classic":
+        solve = sinkhorn_marg_violation
+
+    P_eps = []
+    cost_eps = []
+    for epsilon in list_eps:
+        P, obj, hist = solve(a,b,C,epsilon,prec,iterMax, verbose=False)
+        P_eps.append(P)
+        cost_eps.append(obj)
+    P_lp, cost_lp = otdiscrete_primal(a,b,C)
+
+    fig, axs = plt.subplots(2, 1, figsize=(8, 14), sharex=True)
+
+    rel_cost = [(cost_eps[i]-cost_lp)/cost_lp for i in range(len(list_eps))]
+    rel_plan = [np.linalg.norm(P_eps[i]-P_lp)/np.linalg.norm(P_lp) for i in range(len(list_eps))]
+
+    axs[0].semilogx(list_eps, rel_cost, marker="+")
+    axs[0].set_title("Relative difference of entropic plan cost to exact plan")
+    axs[0].grid()
+
+    axs[1].semilogx(list_eps, rel_plan, marker="+")
+    axs[1].set_title("Relative difference pof entropic plan compare to exact plan (2-norm)")
+    axs[1].grid()
+    plt.show()
