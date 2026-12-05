@@ -678,6 +678,397 @@ Therefore after expanding the square and integrating, we obtain
 \[W_2^2(\mu,\nu)=(m_0-m_1)^2+(\sigma_0-\sigma_1)^2.\]
 \end{proof}
 
+
+
+% ============================================================
+% Phase 2: Entropic Optimal Transport and Sinkhorn's Algorithm
+% ============================================================
+\section{Entropic Optimal Transport and Sinkhorn's Algorithm}
+\label{sec:entropic-ot}
+
+\subsection{Problem Formulation and Well-Posedness}
+
+Throughout this section, let $a\in\mathbb{R}_{++}^n$ and $b\in\mathbb{R}_{++}^m$ satisfy $\sum_{i=1}^n a_i = \sum_{j=1}^m b_j = 1$, and let $C\in\mathbb{R}^{n\times m}$ be a finite cost matrix. We denote by $U(a,b) = \{ P\in\mathbb{R}_+^{n\times m} : P\mathbf{1}_m=a,\; P^\top\mathbf{1}_n=b \}$ the transportation polytope. The strict positivity of the marginals is assumed to simplify the analysis of the entropic formulation and the convergence of Sinkhorn's algorithm. If some marginal entries vanish, the corresponding rows and columns may be removed, and the analysis can be carried out on the positive supports.
+
+\begin{definition}[Generalized Kullback--Leibler divergence]
+Let $P\in\mathbb{R}_+^{n\times m}$ and $R\in\mathbb{R}_{++}^{n\times m}$. The generalized Kullback--Leibler divergence is defined by
+\[
+\operatorname{KL}(P\mid R)
+=
+\sum_{i=1}^n\sum_{j=1}^m
+\left( P_{ij}\log\frac{P_{ij}}{R_{ij}} - P_{ij} + R_{ij} \right),
+\]
+with the convention $0\log 0=0$.
+\end{definition}
+
+For a regularization parameter $\varepsilon>0$, consider the entropic optimal transport problem
+\begin{equation}
+\label{eq:entropic-primal}
+\min_{P\in U(a,b)}
+F_\varepsilon(P)
+:=
+\langle C,P\rangle
++
+\varepsilon\operatorname{KL}(P\mid ab^\top).
+\end{equation}
+Since $P\in U(a,b)$ and $ab^\top$ both have total mass one, the divergence appearing in \eqref{eq:entropic-primal} can equivalently be written as $\operatorname{KL}(P\mid ab^\top) = \sum_{i,j} P_{ij}\log\frac{P_{ij}}{a_ib_j}$.
+
+\begin{proposition}[Existence, uniqueness, and positivity]
+\label{prop:entropic-existence}
+For every $\varepsilon>0$, problem \eqref{eq:entropic-primal} admits a unique minimizer $P^\varepsilon$. Moreover, $P^\varepsilon_{ij}>0$ for all $1\le i\le n$ and $1\le j\le m$.
+\end{proposition}
+
+\begin{proof}
+We first establish existence and uniqueness. 
+As shown in Phase 1, the transportation polytope $U(a,b)$ is nonempty, convex, and compact. 
+Moreover, the function $t\longmapsto t\log t-t$ admits a continuous extension to $[0,+\infty)$. 
+Since $a_ib_j>0$, the objective function $F_\varepsilon$ is continuous on $U(a,b)$. 
+Consequently, the Weierstrass theorem guarantees the existence of a minimizer.
+
+Next, the function $\phi(t)=t\log t-t$ for $t\ge 0$ is strictly convex. 
+Hence $P\longmapsto\operatorname{KL}(P\mid ab^\top)$ is strictly convex on the set of nonnegative matrices. 
+Since $\varepsilon>0$ and the transport cost $P\mapsto\langle C,P\rangle$ is linear, the overall objective $F_\varepsilon$ is strictly convex. 
+Thus, the minimizer $P^\varepsilon$ is unique.
+
+It remains to prove strict positivity. Suppose, by contradiction, that the unique minimizer $P^\varepsilon$ has at least one zero entry, meaning the set $Z=\{(i,j):P^\varepsilon_{ij}=0\}$ is nonempty. Define $Q=ab^\top$. Because the marginals are strictly positive, $Q\in U(a,b)$ and $Q_{ij}>0$ for every $i,j$. For $t\in(0,1)$, consider the feasible perturbation $P_t=(1-t)P^\varepsilon+tQ \in U(a,b)$. For every $(i,j)\in Z$, we have $(P_t)_{ij}=tQ_{ij}$, and the corresponding entropy term contains $tQ_{ij}\log(tQ_{ij}) = tQ_{ij}\log t+tQ_{ij}\log Q_{ij}$. Since all terms associated with positive entries of $P^\varepsilon$ have finite directional derivatives and the linear transport cost contributes a finite term, the difference quotient evaluates to
+\begin{equation*}
+\frac{F_\varepsilon(P_t)-F_\varepsilon(P^\varepsilon)}{t}
+=
+\varepsilon\left(\sum_{(i,j)\in Z}Q_{ij}\right)\log t + O(1)
+\end{equation*}
+as $t\downarrow0$. Because $\sum_{(i,j)\in Z}Q_{ij}>0$, the limit of this quotient as $t\downarrow0$ is $-\infty$. Thus, $F_\varepsilon(P_t)<F_\varepsilon(P^\varepsilon)$ for sufficiently small $t>0$, which contradicts the optimality of $P^\varepsilon$. Hence, every entry of $P^\varepsilon$ must be strictly positive.
+\end{proof}
+
+\subsection{Gibbs Scaling Structure}
+
+The optimality conditions of the regularized problem naturally dictate that the optimal transport plan takes the form of a scaled Gibbs kernel. Define the Gibbs kernel
+\begin{equation}
+\label{eq:gibbs-kernel}
+K_{ij} = \exp\left(-\frac{C_{ij}}{\varepsilon}\right).
+\end{equation}
+Since $C$ is finite and $\varepsilon>0$, the matrix $K$ is strictly positive.
+
+\begin{proposition}[Scaling structure of the entropic solution]
+\label{prop:sinkhorn-scaling}
+The unique minimizer of \eqref{eq:entropic-primal} can be written as
+\begin{equation}
+\label{eq:entropic-scaling}
+P^\varepsilon = \operatorname{diag}(u) K \operatorname{diag}(v),
+\end{equation}
+where $u\in\mathbb{R}_{++}^n$ and $v\in\mathbb{R}_{++}^m$. The scaling vectors satisfy
+\begin{equation}
+\label{eq:sinkhorn-equations}
+u=a\oslash(Kv), \qquad v=b\oslash(K^\top u),
+\end{equation}
+where $\oslash$ denotes componentwise division.
+\end{proposition}
+
+\begin{proof}
+By Proposition~\ref{prop:entropic-existence}, the minimizer $P^\varepsilon$ is strictly positive. Introduce Lagrange multipliers $f\in\mathbb{R}^n$ and $g\in\mathbb{R}^m$ for the marginal constraints. The Lagrangian is 
+\begin{equation*}
+L(P,f,g) = \langle C,P\rangle + \varepsilon\operatorname{KL}(P\mid ab^\top) + \langle f,a-P\mathbf{1}_m\rangle + \langle g,b-P^\top\mathbf{1}_n\rangle.
+\end{equation*}
+Since the minimizer lies in the positive orthant, the first-order optimality conditions give 
+\[\frac{\partial L}{\partial P_{ij}} = C_{ij} + \varepsilon\log\frac{P^\varepsilon_{ij}}{a_ib_j} - f_i - g_j = 0.\] 
+Therefore, $\log\frac{P^\varepsilon_{ij}}{a_ib_j} = \frac{f_i+g_j-C_{ij}}{\varepsilon}$, which yields 
+\[P^\varepsilon_{ij} = a_ib_j\exp\bigl(\frac{f_i+g_j-C_{ij}}{\varepsilon}\bigr).\]
+Defining $u_i=a_i\exp(f_i/\varepsilon)$ and $v_j=b_j\exp(g_j/\varepsilon)$, 
+we obtain $P^\varepsilon_{ij}=u_iK_{ij}v_j$, proving \eqref{eq:entropic-scaling}.
+
+We now impose the marginal constraints. For every $i$, 
+\[a_i = \sum_{j=1}^m P^\varepsilon_{ij} = u_i\sum_{j=1}^m K_{ij}v_j = u_i(Kv)_i.\] 
+Since $(Kv)_i>0$, we have $u_i = a_i/(Kv)_i$. Similarly, $b_j = \sum_{i=1}^n P^\varepsilon_{ij} = v_j(K^\top u)_j$, 
+and therefore $v_j = b_j/(K^\top u)_j$. This proves \eqref{eq:sinkhorn-equations}.
+\end{proof}
+
+\begin{remark}[Scaling ambiguity]
+\label{rem:scaling-ambiguity}
+Although $P^\varepsilon$ is unique, the scaling vectors $u$ and $v$ are not individually unique. Indeed, for every $c>0$, we have $\operatorname{diag}(cu)K\operatorname{diag}(c^{-1}v) = \operatorname{diag}(u)K\operatorname{diag}(v)$. Thus the scaling vectors are determined only up to the transformation $(u,v)\mapsto(cu,c^{-1}v)$. This ambiguity motivates the use of a projective metric in the convergence analysis.
+\end{remark}
+
+\subsection{Dual Formulation and Alternating Maximization}
+
+\begin{proposition}[Dual problem]
+\label{prop:entropic-dual}
+The Lagrangian dual of \eqref{eq:entropic-primal} is $\max_{f\in\mathbb{R}^n,\,g\in\mathbb{R}^m} D_\varepsilon(f,g)$, where
+\begin{equation}
+\label{eq:dual-objective}
+\begin{split}
+D_\varepsilon(f,g) ={}& \langle a,f\rangle+\langle b,g\rangle \\
+&- \varepsilon \sum_{i=1}^n\sum_{j=1}^m a_ib_j \left[ \exp\left( \frac{f_i+g_j-C_{ij}}{\varepsilon} \right)-1 \right].
+\end{split}
+\end{equation}
+Furthermore, strong duality holds, and the dual maximum is attained.
+\end{proposition}
+
+\begin{proof}
+The dual function is defined by $D_\varepsilon(f,g) = \inf_{P\ge0} L(P,f,g)$. Expanding the Lagrangian gives
+\begin{equation*}
+L(P,f,g) = \langle a,f\rangle+\langle b,g\rangle + \sum_{i,j} \left[ (C_{ij}-f_i-g_j)P_{ij} + \varepsilon \left( P_{ij}\log\frac{P_{ij}}{a_ib_j} - P_{ij} + a_ib_j \right) \right].
+\end{equation*}
+The minimization over $P\ge0$ is separable. For fixed $i,j$, consider 
+\[\psi_{ij}(p) = (C_{ij}-f_i-g_j)p + \varepsilon\bigl( p\log\frac{p}{a_ib_j} - p + a_ib_j \bigr).\] 
+The derivative on $(0,+\infty)$ is $\psi_{ij}'(p) = C_{ij}-f_i-g_j + \varepsilon\log\frac{p}{a_ib_j}$. 
+The unique minimizer is therefore $p^*_{ij} = a_ib_j\exp\bigl(\frac{f_i+g_j-C_{ij}}{\varepsilon}\bigr)$. 
+Substitution yields $\inf_{p\ge0}\psi_{ij}(p) = \varepsilon a_ib_j\bigl[ 1 - \exp\bigl(\frac{f_i+g_j-C_{ij}}{\varepsilon}\bigr) \bigr]$. 
+Summing these expressions gives \eqref{eq:dual-objective}.
+
+Finally, $ab^\top$ is a strictly positive feasible coupling, so the relative-interior constraint qualification holds. The finite-dimensional convex duality theorem therefore yields zero duality gap and dual attainment.
+\end{proof}
+
+\begin{remark}[Invariance of the dual potentials]
+The dual objective is invariant under the shift $(f,g) \mapsto (f+c\mathbf{1}_n, g-c\mathbf{1}_m)$ for $c\in\mathbb{R}$, because the total masses of $a$ and $b$ are equal. This corresponds exactly to the scaling ambiguity discussed in Remark~\ref{rem:scaling-ambiguity}.
+\end{remark}
+
+\begin{proposition}[Sinkhorn as alternating dual maximization]
+\label{prop:sinkhorn-dual-ascent}
+Let $K$ be defined by \eqref{eq:gibbs-kernel}. Alternately maximizing the dual objective $D_\varepsilon$ with respect to $f$ and $g$ is equivalent to the iterations
+\begin{equation}
+\label{eq:sinkhorn-iterations}
+\boxed{
+\begin{aligned}
+u^{k+1} &= a\oslash(Kv^k),\\
+v^{k+1} &= b\oslash(K^\top u^{k+1}).
+\end{aligned}
+}
+\end{equation}
+Consequently, Sinkhorn's algorithm is an exact alternating block-coordinate maximization method for the entropic dual problem.
+\end{proposition}
+
+\begin{proof}
+Fix $g\in\mathbb{R}^m$. Differentiating \eqref{eq:dual-objective} with respect to 
+$f_i$ gives \[\frac{\partial D_\varepsilon}{\partial f_i} = a_i - \sum_{j=1}^m a_ib_j\exp\bigl(\frac{f_i+g_j-C_{ij}}{\varepsilon}\bigr).\] 
+The first-order condition is $1 = \exp(f_i/\varepsilon)\sum_{j=1}^m b_j\exp(g_j/\varepsilon)K_{ij}$. 
+Using $v_j = b_j\exp(g_j/\varepsilon)$, we obtain $\exp(f_i/\varepsilon)(Kv)_i=1$. It follows that $u_i = a_i\exp(f_i/\varepsilon) = a_i/(Kv)_i$. 
+
+Moreover, the second derivative \[\frac{\partial^2D_\varepsilon}{\partial f_i^2} = -\frac{1}{\varepsilon}\sum_{j=1}^m a_ib_j\exp\bigl(\frac{f_i+g_j-C_{ij}}{\varepsilon}\bigr)\] is strictly negative. 
+Since there are no mixed second derivatives between distinct $f_i$'s, the above update provides the unique maximizer with respect to the entire block $f$. Similarly, fixing $f$ and differentiating with respect to $g_j$ yields $v_j = b_j/(K^\top u)_j$. Thus alternating exact maximization over the two dual blocks produces precisely \eqref{eq:sinkhorn-iterations}.
+\end{proof}
+
+\begin{remark}[Marginal constraints]
+After the update of $u^{k+1}$, the matrix $\operatorname{diag}(u^{k+1})K\operatorname{diag}(v^k)$ has row marginals equal to $a$. After the subsequent update of $v^{k+1}$, the matrix $P^{k+1} = \operatorname{diag}(u^{k+1})K\operatorname{diag}(v^{k+1})$ has column marginals equal to $b$. In general, both marginal constraints are satisfied simultaneously only at convergence. A natural stopping criterion is therefore $\max\bigl\{\|P^{k+1}\mathbf{1}_m-a\|_1,\,\|(P^{k+1})^\top\mathbf{1}_n-b\|_1\bigr\} \le \delta$, where $\delta>0$ is a prescribed tolerance.
+\end{remark}
+
+\subsection{Log-Domain Stabilization}
+
+The direct implementation of Sinkhorn's algorithm can become numerically unstable when $\varepsilon$ is small, as $K_{ij} = \exp(-C_{ij}/\varepsilon)$ may underflow in floating-point arithmetic. To avoid explicit storage and multiplication of very small exponential values, we formulate the iterations in the logarithmic domain.
+
+\begin{definition}[Log-sum-exp]
+For $z=(z_1,\ldots,z_r)\in\mathbb{R}^r$, define $\operatorname*{LSE}(z) = \log\bigl(\sum_{\ell=1}^r e^{z_\ell}\bigr)$.
+\end{definition}
+
+\begin{proposition}[Log-domain Sinkhorn]
+\label{prop:log-sinkhorn}
+Let $\alpha_i=\log u_i$ and $\beta_j=\log v_j$. Then \eqref{eq:sinkhorn-iterations} is equivalent to
+\begin{equation}
+\label{eq:log-sinkhorn-u}
+\alpha_i^{k+1} = \log a_i - \operatorname*{LSE}_{1\le j\le m} \left( -\frac{C_{ij}}{\varepsilon} +\beta_j^k \right)
+\end{equation}
+and
+\begin{equation}
+\label{eq:log-sinkhorn-v}
+\beta_j^{k+1} = \log b_j - \operatorname*{LSE}_{1\le i\le n} \left( -\frac{C_{ij}}{\varepsilon} +\alpha_i^{k+1} \right).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+From the first Sinkhorn update, $u_i^{k+1} = a_i / \sum_j K_{ij}v_j^k$. Taking logarithms yields $\alpha_i^{k+1} = \log a_i - \log\bigl(\sum_j K_{ij}v_j^k\bigr)$. Substituting $K_{ij} = e^{-C_{ij}/\varepsilon}$ and $v_j^k=e^{\beta_j^k}$, we obtain $\alpha_i^{k+1} = \log a_i - \log\bigl( \sum_j \exp\bigl( -\frac{C_{ij}}{\varepsilon} +\beta_j^k \bigr) \bigr)$, which proves \eqref{eq:log-sinkhorn-u}. Equation~\eqref{eq:log-sinkhorn-v} follows analogously.
+\end{proof}
+
+\begin{remark}[Stable evaluation]
+For any $z\in\mathbb{R}^r$, let $M=\max_\ell z_\ell$. Then $\operatorname*{LSE}(z) = M + \log\bigl(\sum_{\ell=1}^r e^{z_\ell-M}\bigr)$. Every exponent in this expanded expression is nonpositive, and at least one exponential term equals one. This avoids overflow and prevents all the exponential terms from underflowing simultaneously. Individual negligible terms may still underflow without compromising the stable evaluation of the log-sum-exp.
+\end{remark}
+
+\begin{remark}[Dual-potential formulation]
+Recall the definitions $u_i=a_ie^{f_i/\varepsilon}$ and $v_j=b_je^{g_j/\varepsilon}$. The log-domain iterations can equivalently be expressed in terms of the dual potentials: $f_i^{k+1} = -\varepsilon \log\bigl[ \sum_j b_j \exp\bigl( \frac{g_j^k-C_{ij}}{\varepsilon} \bigr) \bigr]$, and $g_j^{k+1} = -\varepsilon \log\bigl[ \sum_i a_i \exp\bigl( \frac{f_i^{k+1}-C_{ij}}{\varepsilon} \bigr) \bigr]$. These expressions are evaluated using the stable log-sum-exp identity.
+\end{remark}
+
+\subsection{Hilbert's Projective Metric}
+
+We now establish the linear convergence of Sinkhorn's algorithm in a projective metric.
+
+\begin{definition}[Hilbert projective metric]
+\label{def:hilbert-metric}
+For $x,y\in\mathbb{R}_{++}^d$, define
+\begin{equation}
+\label{eq:hilbert-distance}
+d_H(x,y) = \log \frac{\max_i(x_i/y_i)}{\min_i(x_i/y_i)}.
+\end{equation}
+Equivalently, $d_H(x,y) = \operatorname{osc}(\log x-\log y)$, where $\operatorname{osc}(z) = \max_i z_i-\min_i z_i$. 
+\end{definition}
+The Hilbert distance is invariant under positive rescaling: $d_H(cx,dy)=d_H(x,y)$ for $c,d>0$. It is therefore a genuine metric on the projective positive cone. In particular, $d_H(x,y)=0$ if and only if $x=cy$ for some $c>0$.
+
+\begin{lemma}[Isometries of the Hilbert metric]
+\label{lem:hilbert-isometries}
+For every $x,y,a\in\mathbb{R}_{++}^d$, $d_H(a\oslash x,a\oslash y) = d_H(x,y)$.
+\end{lemma}
+
+\begin{proof}
+For each $i$, the ratio of the components is $\frac{a_i/x_i}{a_i/y_i} = \frac{y_i}{x_i}$. Hence, the maximum over $i$ is $\max_i\frac{a_i/x_i}{a_i/y_i} = \frac{1}{\min_i(x_i/y_i)}$, and the minimum is $\min_i\frac{a_i/x_i}{a_i/y_i} = \frac{1}{\max_i(x_i/y_i)}$. Substituting these identities into \eqref{eq:hilbert-distance} directly yields $d_H(a\oslash x,a\oslash y) = d_H(x,y)$.
+\end{proof}
+
+\subsection{Contraction of Positive Matrices}
+
+To establish the linear convergence of Sinkhorn's algorithm, we first analyze the contraction properties of strictly positive matrices acting on the projective cone. For a strictly positive matrix $K\in\mathbb{R}_{++}^{n\times m}$, define its cross-ratio
+\begin{equation}
+\label{eq:cross-ratio}
+R(K) = \max_{\substack{1\le i,k\le n\\ 1\le j,\ell\le m}} \frac{K_{ij}K_{k\ell}}{K_{i\ell}K_{kj}}.
+\end{equation}
+Since $K$ is strictly positive and finite, $1\le R(K)<+\infty$.
+
+\begin{lemma}[Contraction in Hilbert's metric]
+\label{lem:positive-matrix-contraction}
+Let $K\in\mathbb{R}_{++}^{n\times m}$ and define $q_K=1-\frac{1}{R(K)}$. Then $0\le q_K<1$, and for every $x,y\in\mathbb{R}_{++}^m$,
+\begin{equation}
+\label{eq:hilbert-contraction}
+d_H(Kx,Ky) \le q_Kd_H(x,y).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Fix $x,y\in\mathbb{R}_{++}^m$ and define $z_j=\log(x_j/y_j)$. 
+Consider the smooth path $x_j(t)=y_je^{tz_j}$ for $0\le t\le1$, which satisfies $x(0)=y$ and $x(1)=x$. 
+For each row index $i$, define $H_i(t)=\log(Kx(t))_i$. 
+Differentiating gives $H_i'(t) = \frac{\sum_jK_{ij}x_j(t)z_j}{\sum_jK_{ij}x_j(t)} = \sum_jw_{ij}(t)z_j$, 
+where the weights $w_{ij}(t) = \frac{K_{ij}x_j(t)}{\sum_\ell K_{i\ell}x_\ell(t)}$ satisfy $w_{ij}(t)>0$ and $\sum_jw_{ij}(t)=1$ for every fixed $i,t$.
+
+We first estimate the overlap between the probability vectors corresponding to two arbitrary rows $i$ and $k$. 
+Setting $r_j=K_{ij}/K_{kj}$, the definition of $R(K)$ ensures that $\max_jr_j/\min_jr_j \le R(K)$. 
+The ratio of the weights is $\frac{w_{ij}(t)}{w_{kj}(t)} = r_j \frac{\sum_\ell K_{k\ell}x_\ell(t)}{\sum_\ell K_{i\ell}x_\ell(t)}$. 
+
+Since the fractional sum is bounded between $1/\max_\ell r_\ell$ and $1/\min_\ell r_\ell$, 
+we obtain $\frac{w_{ij}(t)}{w_{kj}(t)} \geq \frac{\min_\ell r_\ell}{\max_\ell r_\ell} \ge \frac{1}{R(K)}$. 
+Consequently, $w_{ij}(t) \ge \frac{1}{R(K)}w_{kj}(t)$, which implies that the total overlap satisfies $\sum_j \min\{w_{ij}(t),w_{kj}(t)\} \ge \frac{1}{R(K)}$.
+
+Next, recall that for any two probability vectors $p,q$ and any real vector $z$, the difference of their expectations is bounded by 
+\[|\sum_j p_jz_j - \sum_j q_jz_j| \le \bigl(1-\sum_j \min\{p_j,q_j\}\bigr)\operatorname{osc}(z).\] 
+Applying this inequality to our weights yields $|H_i'(t)-H_k'(t)| \leq q_Kd_H(x,y)$. 
+Integrating from $0$ to $1$ gives \[|(H_i(1)-H_i(0)) - (H_k(1)-H_k(0))| \leq \int_0^1|H_i'(t)-H_k'(t)|\,dt \leq q_Kd_H(x,y). \]
+Because $H_i(1)-H_i(0) = \log(Kx)_i-\log(Ky)_i$, taking the maximum difference over all row indices $i,k$ yields $\operatorname{osc}\bigl(\log(Kx)-\log(Ky)\bigr) \le q_Kd_H(x,y)$, which is precisely $d_H(Kx,Ky) \le q_Kd_H(x,y)$.
+\end{proof}
+
+\subsection{Linear Convergence of Sinkhorn's Algorithm}
+
+\begin{theorem}[Global linear convergence of Sinkhorn]
+\label{thm:sinkhorn-convergence}
+Let $a,b$ be strictly positive probability vectors and let $K\in\mathbb{R}_{++}^{n\times m}$. 
+Starting from any $v^0\in\mathbb{R}_{++}^m$, consider the Sinkhorn iterations \eqref{eq:sinkhorn-equations} 
+Let $(u^*,v^*)$ be scaling vectors corresponding to the unique entropic optimal transport plan $P^\varepsilon$. 
+Define $q=1-\frac{1}{R(K)}<1$. Then, for every $k\geq0$,
+\begin{equation}
+\label{eq:sinkhorn-rate-v}
+d_H(v^k,v^*) \le q^{2k}d_H(v^0,v^*), \qquad d_H(u^{k+1},u^*) \le q^{2k+1}d_H(v^0,v^*).
+\end{equation}
+Moreover, the matrices $P^{k+1} = \operatorname{diag}(u^{k+1}) K \operatorname{diag}(v^{k+1})$ converge to $P^\varepsilon$. Sinkhorn's algorithm converges globally at a geometric rate in the Hilbert projective metric.
+\end{theorem}
+
+\begin{proof}
+Introduce the map $T(v) = b\oslash \left[ K^\top \bigl(a\oslash(Kv)\bigr) \right]$. 
+One full Sinkhorn iteration satisfies $v^{k+1}=T(v^k)$, and the optimal scaling vector is a fixed point $T(v^*)=v^*$. 
+
+For any $v,w\in\mathbb{R}_{++}^m$, Lemma~\ref{lem:hilbert-isometries} gives 
+\[d_H(T(v),T(w)) = d_H\bigl( K^\top(a\oslash Kv), K^\top(a\oslash Kw) \bigr).\] 
+Since $R(K^\top)=R(K)$, applying Lemma~\ref{lem:positive-matrix-contraction} to $K^\top$ yields 
+\[d_H(T(v),T(w)) \leq q\,d_H(a\oslash Kv,a\oslash Kw).\] 
+Using Lemma~\ref{lem:hilbert-isometries} once more, $d_H(a\oslash Kv,a\oslash Kw) = d_H(Kv,Kw)$. 
+Another application of Lemma~\ref{lem:positive-matrix-contraction} gives $d_H(Kv,Kw)\le qd_H(v,w)$, 
+which cumulatively implies $d_H(T(v),T(w)) \le q^2d_H(v,w)$. Taking $w=v^*$ gives $d_H(v^{k+1},v^*) \leq q^2d_H(v^k,v^*)$. 
+By induction, \[d_H(v^k,v^*) \le q^{2k}d_H(v^0,v^*).\]
+For the other scaling vector, we have \[d_H(u^{k+1},u^*) = d_H(a\oslash Kv^k,a\oslash Kv^*) = d_H(Kv^k,Kv^*) \leq qd_H(v^k,v^*) \leq q^{2k+1}d_H(v^0,v^*),\] 
+which concludes the proof for the scaling vectors.
+
+It remains to establish convergence of the transport plans, 
+since convergence in a projective metric only determines vectors up to scaling. 
+For every $i,j$, define $r_{ij}^{k+1} = P_{ij}^{k+1} / P_{ij}^\varepsilon = (u_i^{k+1}v_j^{k+1}) / (u_i^*v_j^*)$. 
+It follows that \[\log\bigl( \max_{i,j}r_{ij}^{k+1} / \min_{i,j}r_{ij}^{k+1} \bigr) = d_H(u^{k+1},u^*) + d_H(v^{k+1},v^*).\] 
+
+By the estimates already proved, the right-hand side converges to zero, hence the ratio $\max_{i,j}r_{ij}^{k+1} / \min_{i,j}r_{ij}^{k+1} \to 1$. On the other hand, the update of $v^{k+1}$ ensures that $P^{k+1}$ has column marginals equal to $b$, implying $\sum_{i,j}P_{ij}^{k+1}=1$. Since $P^\varepsilon$ also has total mass one, $\sum_{i,j}P_{ij}^\varepsilon r_{ij}^{k+1} = 1$. Thus, the $P^\varepsilon$-weighted average of the positive numbers $r_{ij}^{k+1}$ equals one. Combined with the fact that their maximum-to-minimum ratio tends to one, this ensures $r_{ij}^{k+1} \to 1$ for every $i,j$. Therefore, $P_{ij}^{k+1} \to P_{ij}^\varepsilon$ for every $i,j$.
+\end{proof}
+
+\begin{remark}[Birkhoff--Hopf contraction coefficient]
+The constant $q=1-1/R(K)$ provides a self-contained contraction estimate, but it is not optimal. The classical Birkhoff--Hopf contraction theorem provides the sharper coefficient $\theta_K = \tanh\bigl(\frac{\log R(K)}{4}\bigr)$, which guarantees $d_H(Kx,Ky) \le \theta_Kd_H(x,y)$ and thus $d_H(v^k,v^*) \le \theta_K^{2k}d_H(v^0,v^*)$. The preceding proof establishes linear convergence without requiring this sharper external theorem.
+\end{remark}
+
+\begin{remark}[Dependence on the regularization parameter]
+\label{rem:epsilon-convergence-rate}
+For the Gibbs kernel $K_{ij}=e^{-C_{ij}/\varepsilon}$, the cross-ratio constant satisfies $\log R(K) = \Delta_C/\varepsilon$, where $\Delta_C = \max_{i,k,j,\ell} ( C_{i\ell}+C_{kj} - C_{ij}-C_{k\ell} ) \ge 0$. The Birkhoff--Hopf coefficient can therefore be expressed as $\theta_K = \tanh\bigl(\frac{\Delta_C}{4\varepsilon}\bigr)$. If $\Delta_C>0$, then $\theta_K\to 1$ as $\varepsilon\downarrow0$. Thus the theoretical contraction guarantee deteriorates as the regularization parameter decreases, which helps explain why Sinkhorn iterations may become slower for small values of $\varepsilon$.
+\end{remark}
+
+\subsection{The Vanishing-Regularization Limit}
+
+We now compare the entropic transport problem with the original, unregularized Kantorovich problem by defining $\operatorname{OT}(a,b;C) = \min_{P\in U(a,b)} \langle C,P\rangle$.
+
+\begin{proposition}[Convergence as $\varepsilon\to0$]
+\label{prop:entropic-zero-limit}
+Let $P^\varepsilon$ be the unique minimizer of \eqref{eq:entropic-primal} and let $P^0$ be any minimizer of the unregularized Kantorovich problem. Then
+\begin{equation}
+\label{eq:entropic-cost-bound}
+0 \le \langle C,P^\varepsilon\rangle -\operatorname{OT}(a,b;C) \le \varepsilon\operatorname{KL}(P^0\mid ab^\top).
+\end{equation}
+In particular, $\lim_{\varepsilon\downarrow0}\langle C,P^\varepsilon\rangle = \operatorname{OT}(a,b;C)$, and every accumulation point of $P^\varepsilon$ as $\varepsilon\downarrow0$ is an optimal transport plan for the unregularized problem.
+\end{proposition}
+
+\begin{proof}
+Since $P^\varepsilon\in U(a,b)$, we have $\langle C,P^\varepsilon\rangle \ge \operatorname{OT}(a,b;C)$. On the other hand, optimality of $P^\varepsilon$ for the regularized problem gives $F_\varepsilon(P^\varepsilon) \le F_\varepsilon(P^0)$. Expanding both sides yields $\langle C,P^\varepsilon\rangle + \varepsilon\operatorname{KL}(P^\varepsilon\mid ab^\top) \le \operatorname{OT}(a,b;C) + \varepsilon\operatorname{KL}(P^0\mid ab^\top)$. Because KL divergence is nonnegative, $\langle C,P^\varepsilon\rangle \le \operatorname{OT}(a,b;C) + \varepsilon\operatorname{KL}(P^0\mid ab^\top)$. Combining the two inequalities gives \eqref{eq:entropic-cost-bound}.
+
+The quantity $\operatorname{KL}(P^0\mid ab^\top)$ is finite because all entries of $a$ and $b$ are strictly positive. Therefore, letting $\varepsilon\downarrow0$ in \eqref{eq:entropic-cost-bound} gives $\langle C,P^\varepsilon\rangle \to \operatorname{OT}(a,b;C)$. Finally, $U(a,b)$ is compact. Hence any sequence $\varepsilon_k\downarrow0$ admits a subsequence such that $P^{\varepsilon_{k_\ell}}\to\overline P \in U(a,b)$. By continuity of the transport cost, $\langle C,\overline P\rangle = \operatorname{OT}(a,b;C)$, proving that $\overline P$ is an optimal transport plan for the unregularized problem.
+\end{proof}
+
+\begin{proposition}[Entropy selection among optimal plans]
+\label{prop:entropy-selection}
+Let $\mathcal{S} = \operatorname*{argmin}_{P\in U(a,b)} \langle C,P\rangle$. There exists a unique plan $P^{\mathrm{KL}} = \operatorname*{argmin}_{P\in\mathcal{S}} \operatorname{KL}(P\mid ab^\top)$, and $P^\varepsilon\to P^{\mathrm{KL}}$ as $\varepsilon\downarrow0$.
+\end{proposition}
+
+\begin{proof}
+The set $\mathcal{S}$ is nonempty, compact, and convex. The KL divergence is continuous and strictly convex on $U(a,b)$, so it admits a unique minimizer $P^{\mathrm{KL}}$ on $\mathcal{S}$. Let $Q\in\mathcal{S}$. By the optimality of $P^\varepsilon$, we have $\langle C,P^\varepsilon\rangle + \varepsilon\operatorname{KL}(P^\varepsilon\mid ab^\top) \le \langle C,Q\rangle + \varepsilon\operatorname{KL}(Q\mid ab^\top)$. Since $Q$ is an unregularized optimal plan, $\langle C,Q\rangle = \operatorname{OT}(a,b;C) \le \langle C,P^\varepsilon\rangle$, which implies $\operatorname{KL}(P^\varepsilon\mid ab^\top) \le \operatorname{KL}(Q\mid ab^\top)$. Now consider any convergent subsequence $P^{\varepsilon_{k_\ell}}\to\overline P$. By Proposition~\ref{prop:entropic-zero-limit}, $\overline P\in\mathcal{S}$. Passing to the limit by continuity of KL gives $\operatorname{KL}(\overline P\mid ab^\top) \le \operatorname{KL}(Q\mid ab^\top)$ for every $Q\in\mathcal{S}$. Thus $\overline P=P^{\mathrm{KL}}$ by uniqueness. Every accumulation point is therefore equal to $P^{\mathrm{KL}}$, and compactness of $U(a,b)$ implies convergence of the entire family $P^\varepsilon\to P^{\mathrm{KL}}$.
+\end{proof}
+
+\begin{remark}
+Even when the unregularized transport problem has multiple optimal plans, entropic regularization selects a unique one in the limit $\varepsilon\downarrow0$. Since the reference measure $ab^\top$ is fixed on the transportation polytope, minimizing $\operatorname{KL}(P\mid ab^\top)$ over $\mathcal{S}$ is equivalent to maximizing the Shannon entropy $-\sum_{i,j}P_{ij}\log P_{ij}$ over $\mathcal{S}$.
+\end{remark}
+
+\subsection{Separable Gaussian Kernels on Cartesian Grids}
+
+In many imaging and spatial applications, the cost matrix possesses a geometric structure that allows for highly efficient kernel evaluations. Consider a two-dimensional Cartesian grid $\mathcal{G} = \{ (x_p,y_q): 1\le p\le N_x,\; 1\le q\le N_y \}$. For two grid points, define the squared Euclidean transport cost $C_{(p,q),(r,s)} = (x_p-x_r)^2+(y_q-y_s)^2$. The corresponding Gibbs kernel is $K_{(p,q),(r,s)} = \exp\bigl( -\frac{(x_p-x_r)^2+(y_q-y_s)^2}{\varepsilon} \bigr)$.
+
+\begin{proposition}[Separability of the Gaussian kernel]
+\label{prop:kernel-separability}
+Define the one-dimensional kernels $(K_x)_{pr} = \exp\bigl(-\frac{(x_p-x_r)^2}{\varepsilon}\bigr)$ and $(K_y)_{qs} = \exp\bigl(-\frac{(y_q-y_s)^2}{\varepsilon}\bigr)$. Then
+\begin{equation}
+\label{eq:separable-kernel}
+K_{(p,q),(r,s)} = (K_x)_{pr}(K_y)_{qs}.
+\end{equation}
+Consequently, the two-dimensional Gibbs kernel is a Kronecker product of one-dimensional kernels, with the factor order determined by the chosen vectorization convention.
+\end{proposition}
+
+\begin{proposition}[Fast application of the kernel]
+\label{prop:fast-kernel-application}
+Let $V\in\mathbb{R}^{N_x\times N_y}$ be a two-dimensional array. The application of the full kernel to the vectorized array can be computed, after reshaping, as
+\begin{equation}
+\label{eq:kernel-matrix-product}
+\boxed{ \mathcal{K}(V) = K_x V K_y^\top. }
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Using \eqref{eq:separable-kernel}, the action of the kernel is 
+\[\mathcal{K}(V)_{p,q} = \sum_{r=1}^{N_x} \sum_{s=1}^{N_y} K_{(p,q),(r,s)}V_{r,s} = \sum_{r=1}^{N_x} \sum_{s=1}^{N_y} (K_x)_{pr}(K_y)_{qs}V_{r,s} = \sum_{r=1}^{N_x} (K_x)_{pr} \bigl( \sum_{s=1}^{N_y} V_{r,s}(K_y)_{qs} \bigr).\] 
+The inner sum is the $(r,q)$-entry of $VK_y^\top$. Therefore the outer sum is the $(p,q)$-entry of $K_x(VK_y^\top). $ 
+Hence $\mathcal{K}(V)=K_xVK_y^\top$.
+\end{proof}
+
+\begin{remark}[Computational complexity and Sinkhorn iterations]
+Consider a square grid with $N$ points along each axis ($N^2$ grid points total). 
+A direct representation of the full Gibbs kernel requires storing $N^4$ matrix entries and $O(N^4)$ operations for a matrix-vector multiplication. 
+
+However by Proposition~\ref{prop:fast-kernel-application}, the full multiplication can instead be carried out using two one-dimensional matrix products, 
+reducing storage to $O(N^2)$ and arithmetic complexity to $O(N^3)$. Furthermore, on a uniform grid, the one-dimensional kernels are Toeplitz matrices, 
+so their actions can be implemented via zero-padded FFT convolutions, further reducing the complexity to $O(N^2\log N)$. 
+
+For a two-dimensional transport problem, the quantities $Kv$ and $K^\top u$ appearing in Sinkhorn's algorithm can be computed through this separable kernel application \eqref{eq:kernel-matrix-product}. 
+Thus, one can perform entropic transport on a $64\times64$ grid without explicitly storing the full $4096\times4096$ matrix. This construction will also be used in the generalized Sinkhorn iterations of the entropic JKO scheme in Phase 3.
+\end{remark}
+
 \newpage\printbibliography
 
 \end{document}
