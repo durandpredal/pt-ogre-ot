@@ -285,5 +285,5 @@ def sinkhorn_2D_grid(A,B,eps:float, prec=10**-6, iterMax = 5000, verbose=True):
     if verbose:
         print()
     
-    obj = (U@Ky) * ((Kx*Cx)@V) + (U@(Ky*Cy)) * (Kx@V) 
+    obj = np.sum((U@Ky) * ((Kx*Cx)@V)) + np.sum((U@(Ky*Cy)) * (Kx@V))
     return (U,V), obj, hist_marg

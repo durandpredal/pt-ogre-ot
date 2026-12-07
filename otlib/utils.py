@@ -19,7 +19,6 @@ def plot_1D_transport(a, x, b, y, P):
     # Rayon maximal des cercles
     r_max = 0.5 * d
 
-    # Fonction pour ajouter un cercle
     def add_circle(x0, y0, value, color, vmax):
         if value > 0:
             radius = r_max * value/vmax
@@ -91,6 +90,66 @@ def plot_2D_transport(a,x,b,y,P):
     ax.set(xlabel="x position", ylabel="y position")
     ax.set_aspect("equal")
     ax.legend()
+    plt.show()
+
+
+def plot_2D_distribution(A,x,y):
+    fig, ax = plt.subplots(figsize=(7, 7))
+
+    nx = len(x)
+    ny = len(y)
+
+    # Espacement entre les positions
+    dx = np.min(np.diff(np.sort(x))) if nx > 1 else 1
+    dy = np.min(np.diff(np.sort(y))) if ny > 1 else 1
+
+    d = min(dx, dy)
+
+    # Rayon maximal des cercles
+    r_max = 0.5 * d
+    vmax = np.max(A)
+
+    def add_circle(x0, y0, value, color, vmax):
+        if value > 0:
+            radius = r_max * value/vmax
+            circle = Circle((x0, y0), radius, color=color)
+            ax.add_patch(circle)
+
+    # Retourner y et shift (x,y)
+    origin = min(np.min(x), np.min(y))
+    x = x - origin
+    y = y - origin
+    y_max = np.max(y)
+    y = y_max - y
+
+    # Cercles associés à P
+    for j in range(ny):
+        for i in range(nx):
+            add_circle(x[i], y[j], A[i,j], 'black', vmax)
+
+    # Grille     
+    xmin = np.min(x) - 0.7*d
+    xmax = np.max(x) + 0.7*d
+    ymin = np.min(y) - 0.7*d
+    ymax = np.max(y) + 0.7*d
+
+    for yi in y:
+        ax.hlines(yi, xmin, xmax, color='gray', linestyle='--', linewidth=0.5)    
+    ax.hlines(ymax, xmin, xmax, color='black', linestyle = '-')
+    ax.hlines(ymin, xmin, xmax, color='black', linestyle = '-')
+
+    for xj in x:
+        ax.vlines(xj, ymin, ymax, color='gray', linestyle='--', linewidth=0.5)
+    ax.vlines(xmin, ymin, ymax, color='black', linestyle='-')
+    ax.vlines(xmax, ymin, ymax, color='black', linestyle='-')
+
+    # Limites et apparence
+    ax.set_xlim(xmin - 0.3*d, xmax + 0.3*d)
+    ax.set_ylim(ymin - 0.3*d, ymax + 0.3*d)
+
+    ax.set_aspect('equal')
+    ax.axis('off')
+
     plt.show()
 
 
