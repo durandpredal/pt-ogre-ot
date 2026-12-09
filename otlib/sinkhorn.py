@@ -3,7 +3,7 @@ from scipy.special import logsumexp
 from otlib.discrete import otdiscrete_primal
 import matplotlib.pyplot as plt
 
-def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec:float, iterMax= 5000, verbose = True):
+def sinkhorn_marg_violation(a:np.array,b:np.array,C:np.array, eps:float, prec=10**-6, iterMax= 5000, verbose = True):
     """
     Sinkhorn's algorithm with marginal violation
     a,b: mass distribution
@@ -257,8 +257,8 @@ def sinkhorn_2D_grid(A,B,eps:float, prec=10**-6, iterMax = 5000, verbose=True):
     # Plan
     # P = np.diag(u)@K@np.diag(v)
     # Marginal violation
-    marg_a = np.linalg.norm(U*KxVKy-A, 1)
-    marg_b = np.linalg.norm(KxUKy*V-B, 1)
+    marg_a = np.sum(np.abs(U*KxVKy-A))
+    marg_b = np.sum(np.abs(KxUKy*V-B))
     marg_v = max(marg_a,marg_b)
     # Historical
     hist_marg = [[marg_a],[marg_b],[marg_v]]
@@ -274,8 +274,8 @@ def sinkhorn_2D_grid(A,B,eps:float, prec=10**-6, iterMax = 5000, verbose=True):
         KxVKy = Kx@V@Ky
         #P = np.diag(u)@K@np.diag(v)
         # Marginal violation
-        marg_a = np.linalg.norm(U*KxVKy-A, 1)
-        marg_b = np.linalg.norm(KxUKy*V-B, 1)
+        marg_a = np.sum(np.abs(U*KxVKy-A))
+        marg_b = np.sum(np.abs(KxUKy*V-B))
         marg_v = max(marg_a,marg_b)
         hist_marg[0].append(marg_a)
         hist_marg[1].append(marg_b)
@@ -287,3 +287,24 @@ def sinkhorn_2D_grid(A,B,eps:float, prec=10**-6, iterMax = 5000, verbose=True):
     
     obj = np.sum((U@Ky) * ((Kx*Cx)@V)) + np.sum((U@(Ky*Cy)) * (Kx@V))
     return (U,V), obj, hist_marg
+
+
+def sinkhorn_2D_cv_eps(A,B,list_eps:list[float], prec=10**-6, iterMax = 5000):
+
+    # Resolution
+    cost_eps = []
+    for epsilon in list_eps:
+        (U,V), obj, hist = sinkhorn_2D_grid(A,B,epsilon,prec,iterMax, verbose=False)
+        cost_eps.append(obj)
+
+    # Plot
+    fig, axs = plt.subplots(1, 1, figsize=(8, 7), sharex=True)
+
+    cost_min = min(cost_eps)
+    rel_cost = [(cost_eps[i]-cost_min)/cost_min for i in range(len(list_eps))]
+
+    axs.plot(list_eps, rel_cost, marker="+")
+    axs.set_title("Relative difference of entropic plan cost to min cost")
+    axs.grid()
+
+    plt.show()
