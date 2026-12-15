@@ -2,6 +2,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
 from scipy.sparse import lil_matrix
+from matplotlib.animation import FuncAnimation
+from IPython.display import HTML
+
 
 def plot_1D_transport(a, x, b, y, P):
 
@@ -153,7 +156,6 @@ def plot_2D_distribution(A,x,y):
     plt.show()
 
 
-
 def plot_hist_marg(hist_marg):
     idx = np.arange(len(hist_marg[0]))
     plt.plot(idx, np.log(hist_marg[0]), label='Marginal violation in a')
@@ -169,4 +171,55 @@ def compare_hist_marg(hists_marg, list_eps):
         plt.plot(idx, np.log(hists_marg[k]), label=f"Epsilon = {list_eps[k]}")
     plt.title("Marginal violation for different epsilon")
     plt.legend()
+    plt.show()
+
+
+def plot_map(hist_rho, x, tau):
+    plt.figure(figsize=(10, 5))
+
+    plt.imshow(hist_rho, aspect='auto', origin='lower', extent=[x.min(), x.max(), 0, (hist_rho.shape[0]-1)*tau], cmap='hot')
+    
+    plt.colorbar(label="Density rho")
+    plt.xlabel("x position")
+    plt.ylabel("Time t")
+    plt.title("Density evolution")
+    plt.show()
+
+
+def plot_diffusion(hist_rho, x, tau):
+    fig, ax = plt.subplots()
+
+    line, = ax.plot(x, hist_rho[0, :])
+
+    ax.set_xlim(x.min(), x.max())
+    ax.set_ylim(hist_rho.min(), 1.1*(hist_rho.max()))
+
+    ax.set_xlabel("Position x")
+    ax.set_ylabel("Density rho")
+    title = ax.set_title("t = 0")
+
+    def update(i):
+        line.set_ydata(hist_rho[i, :])
+        title.set_text(f"t = {i*tau:.3f}")
+        return line, title
+
+    ani = FuncAnimation(fig,update,frames=hist_rho.shape[0], interval=100, blit=True, repeat=False)
+
+    plt.close(fig)
+    return HTML(ani.to_jshtml())
+
+
+def plot_gibbs_density(V, x):
+    exp_V = np.exp(-V)
+    gibbs_density = exp_V / (exp_V.sum())
+    print(gibbs_density.sum())
+    plt.plot(x, gibbs_density)
+
+    plt.xlim(x.min(), x.max())
+    plt.ylim(gibbs_density.min(), 1.1*gibbs_density.max())
+    
+    plt.xlabel("Position x")
+    plt.ylabel("Density rho")
+    plt.title("Gibbs density")
+
     plt.show()
