@@ -50,4 +50,4 @@ def jko(rho_0, C, V, tau, eps, nb_step = 1000, prec=10**-9, iterMax=5000, verbos
     if verbose:
         print()
 
-    return hist_rho
+    return hist_rho     

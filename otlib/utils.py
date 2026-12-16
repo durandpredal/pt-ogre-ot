@@ -209,6 +209,32 @@ def plot_diffusion(hist_rho, x, tau):
     return HTML(ani.to_jshtml())
 
 
+def plot_diffusion_comp(hist_rho, hist_ref, x, tau):
+    fig, ax = plt.subplots()
+
+    line1, = ax.plot(x, hist_rho[0, :], label="JKO scheme")
+    line2, = ax.plot(x, hist_ref[0, :], label="Implicite scheme")
+
+    ax.set_xlim(x.min(), x.max())
+    ax.set_ylim(min(hist_rho.min(), hist_ref.min()), 1.1*(max(hist_rho.max(),hist_ref.max())))
+
+    ax.set_xlabel("Position x")
+    ax.set_ylabel("Density rho")
+    title = ax.set_title("t = 0")
+    ax.legend()
+
+    def update(i):
+        line1.set_ydata(hist_rho[i, :])
+        line2.set_ydata(hist_ref[i, :])
+        title.set_text(f"t = {i*tau:.3f}")
+        return line1, line2, title
+
+    ani = FuncAnimation(fig,update,frames=hist_rho.shape[0], interval=100, blit=True, repeat=False)
+
+    plt.close(fig)
+    return HTML(ani.to_jshtml())
+
+
 def plot_gibbs_density(V, x):
     exp_V = np.exp(-V)
     gibbs_density = exp_V / (exp_V.sum())
