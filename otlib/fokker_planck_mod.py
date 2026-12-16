@@ -18,7 +18,7 @@ class FokkerPlanckPDE(pde.PDEBase):
         return flux.divergence(bc={"x-": {"value": 0}, "x+": {"value": 0}})
 
 
-def implicite_solver(rho0, V, x, tau, nb_step = 1000, sigma=1, maxiter=500, prec=10-9):
+def implicite_solver(rho0, V, x, tau, nb_step = 1000, sigma=1, maxiter=500, prec=10**-9):
 
     grid = pde.CartesianGrid([[x.min(), x.max()]], [len(rho0)])
     rho0_field = pde.ScalarField(grid, rho0)
